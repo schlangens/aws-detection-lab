@@ -8,8 +8,8 @@ calculation is reproducible from the evidence file.
 | rule | event | eventTime (UTC) | alert time (UTC) | delta |
 | ---- | ----- | --------------- | ---------------- | ----- |
 | 160201 | AttachUserPolicy | 18:40:05 | 18:45:34 | 330 s |
-| 160202 | CreateUser | 18:40:04 | 18:45:34 | 330 s |
-| 160203 | CreateAccessKey | 18:40:02 | 18:45:34 | 332 s |
+| 160202 | CreateUser | 18:40:05 | 18:45:34 | 330 s |
+| 160203 | CreateAccessKey | 18:40:05 | 18:45:36 | 332 s |
 | 160204 | StopLogging | 17:56:17 | 18:01:26 | 310 s |
 | 160205 | AssumeRole denied | 17:55:53 | 18:01:26 | 334 s |
 
@@ -29,5 +29,5 @@ Recompute:
         o=json.loads(l); d=o['data']
         e=datetime.datetime.fromisoformat(d['eventTime'].replace('Z','+00:00'))
         a=datetime.datetime.fromisoformat(o['timestamp'])
-        print(o['rule']['id'], int((a-e).total_seconds()),'s')
+        print(o['rule']['id'], round((a-e).total_seconds()),'s')
     PY

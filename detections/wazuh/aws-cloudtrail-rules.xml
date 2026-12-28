@@ -13,6 +13,9 @@
     <description>AWS CloudTrail: $(eventName) by $(userIdentity.arn)</description>
   </rule>
 
+  <!-- Known gap: this fires on managed-policy attaches (policyArn). PutUserPolicy and
+       PutRolePolicy attach an inline policyDocument and carry no policyArn, so an inline
+       admin grant is NOT caught here. A separate rule on policyDocument would cover it. -->
   <rule id="160201" level="12">
     <if_sid>160200</if_sid>
     <field name="eventName" type="pcre2">^(AttachUserPolicy|AttachRolePolicy|PutUserPolicy)$</field>

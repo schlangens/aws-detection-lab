@@ -120,7 +120,7 @@
       <div class="stat"><div class="n green" id="nMiss">0</div><div class="l">missed</div></div>
       <div class="stat">
         <div class="n" id="sevN" style="font-size:22px">0</div>
-        <div class="l">peak level of 15</div>
+        <div class="l">peak level, 15 max</div>
         <div class="sev"><i id="sev"></i></div>
       </div>
     </section>
@@ -222,7 +222,7 @@ const TECH = {
     norm:"flatten errorCode, principal, srcip",
     logic:"errorCode in (AccessDenied, UnauthorizedOperation)",
     cls:"level 6, supporting signal, not proof on its own",
-    alert:"denied AssumeRole by [SANITIZED], one of a burst",
+    alert:"denied AssumeRole by [SANITIZED], a single denied call the rule flags on its own",
     mal:"A single denial is weak, a burst is a key testing what it can reach. Correlate, do not alert on one.",
     ok:"An application misconfiguration retrying a role it was never granted.",
     cap:'{"eventName":"AssumeRole","eventSource":"sts.amazonaws.com","errorCode":"AccessDenied","srcip":"198.51.100.20"}'},

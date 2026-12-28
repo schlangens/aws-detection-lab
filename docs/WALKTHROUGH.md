@@ -2,7 +2,7 @@
 
 I wanted to see cloud attacks the way a defender sees them, from the audit log and
 nothing else. No endpoint agent on the attacker, no network capture, just the
-record AWS keeps of every API call. So I built a small lab that detonates real
+record AWS keeps of the API activity the trail is configured to capture. So I built a small lab that detonates real
 AWS attack techniques and catches each one in Wazuh using CloudTrail as the only
 source.
 
@@ -83,7 +83,7 @@ escalation rule is the high-severity one, level 12, mapped to T1098.003.
 
 ## Attack 2, CloudTrail tampering
 
-Turning off logging is the first thing an attacker does once inside, so they can
+Turning off logging is often an early move once an attacker is inside, so they can
 work in the dark. Stratus stands up a trail and stops it, which is the StopLogging
 API call. My trail is multi-region, so it records the StopLogging call against the
 other trail even as it happens.
