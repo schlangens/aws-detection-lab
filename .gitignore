@@ -1,0 +1,4 @@
+# local scratch, never publish
+*.bak
+*.tmp
+.DS_Store

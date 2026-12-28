@@ -1,0 +1,52 @@
+<!--
+  scottslab aws-detection-lab, CloudTrail detections.
+  Fed by the shipper which flattens CloudTrail Records to JSON lines that the
+  Wazuh agent on aws-ops tails. Fields are raw CloudTrail keys parsed by the
+  json decoder. Rule ids 160200-160205.
+-->
+<group name="aws_cloudtrail,scottslab,">
+
+  <rule id="160200" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="eventSource">amazonaws.com</field>
+    <field name="eventID" type="pcre2">\S</field>
+    <description>AWS CloudTrail: $(eventName) by $(userIdentity.arn)</description>
+  </rule>
+
+  <rule id="160201" level="12">
+    <if_sid>160200</if_sid>
+    <field name="eventName" type="pcre2">^(AttachUserPolicy|AttachRolePolicy|PutUserPolicy)$</field>
+    <field name="requestParameters.policyArn">AdministratorAccess</field>
+    <description>AWS privilege escalation: AdministratorAccess attached via $(eventName) by $(userIdentity.arn)</description>
+    <mitre><id>T1098.003</id></mitre>
+  </rule>
+
+  <rule id="160202" level="8">
+    <if_sid>160200</if_sid>
+    <field name="eventName" type="pcre2">^CreateUser$</field>
+    <description>AWS IAM user created by $(userIdentity.arn)</description>
+    <mitre><id>T1136.003</id></mitre>
+  </rule>
+
+  <rule id="160203" level="8">
+    <if_sid>160200</if_sid>
+    <field name="eventName" type="pcre2">^CreateAccessKey$</field>
+    <description>AWS IAM access key created by $(userIdentity.arn)</description>
+    <mitre><id>T1098.001</id></mitre>
+  </rule>
+
+  <rule id="160204" level="12">
+    <if_sid>160200</if_sid>
+    <field name="eventName" type="pcre2">^(StopLogging|DeleteTrail)$</field>
+    <description>AWS defense evasion: CloudTrail $(eventName) by $(userIdentity.arn)</description>
+    <mitre><id>T1562.008</id></mitre>
+  </rule>
+
+  <rule id="160205" level="6">
+    <if_sid>160200</if_sid>
+    <field name="errorCode" type="pcre2">UnauthorizedOperation|AccessDenied</field>
+    <description>AWS unauthorized or denied API call $(eventName) by $(userIdentity.arn)</description>
+    <mitre><id>T1078</id></mitre>
+  </rule>
+
+</group>

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AWS detection lab, interactive detection replay</title>
+<style>
+  :root{
+    --bg:#0a0e14; --panel:#0e141c; --bar:#121a24; --fg:#e6edf3; --muted:#7d8692;
+    --green:#7ee787; --red:#ff5f56; --redglow:#ff7b72; --yel:#f2cc60; --cyan:#79c0ff;
+    --line:#1c2632; --cell:#141c26;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:
+      radial-gradient(1200px 500px at 70% -10%, #10212e 0%, transparent 60%), var(--bg);
+    color:var(--fg);font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+    font-size:14px;line-height:1.45;min-height:100vh}
+  .wrap{max-width:1060px;margin:0 auto;padding:16px 16px 40px}
+  .bar{display:flex;align-items:center;gap:10px;background:var(--bar);border:1px solid var(--line);
+    border-radius:8px;padding:10px 14px;margin-bottom:8px}
+  .dot{width:11px;height:11px;border-radius:50%}
+  .bar h1{font-size:14px;font-weight:700;margin:0 0 0 6px}
+  .bar .sub{color:var(--muted);font-weight:400}
+  .disc{color:var(--muted);font-size:12px;margin:0 0 14px;border-left:2px solid var(--line);padding-left:10px}
+  .ctr{display:flex;align-items:center;gap:12px;margin:0 0 14px;flex-wrap:wrap}
+  .run{background:var(--cyan);color:#071018;border:none;border-radius:7px;padding:9px 18px;font:inherit;font-weight:700;cursor:pointer}
+  .run:hover{filter:brightness(1.1)} .run:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+  .ctr .note{color:var(--muted);font-size:12px}
+  .grid{display:grid;grid-template-columns:300px 1fr 200px;gap:12px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
+  .card h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px}
+  #stream{height:330px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:4px}
+  .ev{opacity:0;transform:translateX(-8px);animation:slidein .35s forwards;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ev.hot{color:var(--redglow)} .ev .tg{color:var(--cyan)}
+  @keyframes slidein{to{opacity:1;transform:none}}
+  .matrix{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  button.tc{text-align:left;font:inherit;background:var(--cell);border:1px solid var(--line);border-radius:7px;
+    padding:10px 10px 28px;min-height:106px;position:relative;transition:all .35s ease;cursor:pointer;color:var(--fg)}
+  button.tc:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+  .tc .tid{color:var(--muted);font-size:11px} .tc .tn{font-size:12.5px;margin-top:3px}
+  .tc .meta{position:absolute;left:10px;bottom:7px;font-size:11px;color:var(--muted)}
+  .tc .lvl{position:absolute;right:9px;top:9px;font-size:11px;color:var(--yel);opacity:0;transition:opacity .4s}
+  .tc.fired{border-color:var(--red);background:linear-gradient(180deg,#2a1414,#160d0d);animation:ignite .9s ease}
+  .tc.fired .tid{color:var(--redglow)} .tc.fired .meta{color:var(--redglow)} .tc.fired .lvl{opacity:1}
+  .tc[aria-pressed="true"]{outline:2px solid var(--cyan);outline-offset:1px}
+  @keyframes ignite{0%{box-shadow:0 0 0 0 rgba(255,95,86,.7);transform:scale(1)}40%{transform:scale(1.03)}100%{box-shadow:0 0 20px 2px rgba(255,95,86,.22);transform:scale(1)}}
+  .stat{text-align:center;padding:9px 0;border-bottom:1px solid var(--line)}
+  .stat:last-child{border-bottom:none}
+  .stat .n{font-size:30px;font-weight:700;line-height:1} .stat .n.green{color:var(--green)} .stat .n.red{color:var(--redglow)}
+  .stat .l{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-top:4px}
+  .sev{height:8px;border-radius:5px;background:#1c2632;overflow:hidden;margin-top:6px}
+  .sev>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--yel),var(--red));transition:width 1s ease}
+  /* inspector */
+  .insp{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
+  .insp h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 4px}
+  .insp .hint{color:var(--muted);font-size:12.5px}
+  .pipe{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 4px}
+  .pstep{flex:1;min-width:120px;border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--cell)}
+  .pstep .k{color:var(--cyan);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+  .pstep .v{color:var(--fg);font-size:12.5px;margin-top:4px}
+  .pstep .v b{color:var(--redglow);font-weight:400}
+  .why{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  @media(max-width:620px){.why{grid-template-columns:1fr}.pipe{flex-direction:column}}
+  .why div{border:1px solid var(--line);border-radius:6px;padding:9px 11px}
+  .why .k{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .why .mal .k{color:var(--redglow)} .why .ok .k{color:var(--green)}
+  .why .b{margin-top:4px;color:var(--fg);font-size:12.5px}
+  .foot{color:var(--muted);font-size:12px;border-top:1px solid var(--line);margin-top:18px;padding-top:12px}
+  .foot a{color:var(--cyan)} a{color:var(--cyan)}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.ev{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <span class="dot" style="background:#ff5f56"></span>
+    <span class="dot" style="background:#ffbd2e"></span>
+    <span class="dot" style="background:#27c93f"></span>
+    <h1>aws-detection-lab <span class="sub">interactive detection replay</span></h1>
+  </div>
+  <p class="disc">Illustrative replay of sanitized results from a real lab run, not a live
+  evaluation. Three attack scenarios produced five expected alerts, all five fired, none
+  missed, median delivery about six minutes. Fields shown are placeholders.
+  Click any fired tile to see how that detection was built.</p>
+
+  <div class="ctr">
+    <button class="run" id="run">Replay scenario</button>
+    <span class="note" id="status">Reading CloudTrail. Every alert below came from the audit log, no agent on the attacker.</span>
+  </div>
+
+  <div class="grid">
+    <section class="card" aria-label="CloudTrail event stream">
+      <h2>CloudTrail event stream</h2>
+      <div id="stream"></div>
+    </section>
+    <section class="card" aria-label="Observed behaviors and ATT&CK mappings">
+      <h2>Observed behaviors and ATT&amp;CK mappings</h2>
+      <div class="matrix" id="matrix"></div>
+    </section>
+    <section class="card" aria-label="Results">
+      <h2>Results</h2>
+      <div class="stat"><div class="n">3</div><div class="l">scenarios</div></div>
+      <div class="stat"><div class="n red" id="nDet">0</div><div class="l">of 5 expected</div></div>
+      <div class="stat"><div class="n green" id="nMiss">0</div><div class="l">missed</div></div>
+      <div class="stat">
+        <div class="l" style="margin:0 0 2px">peak severity</div>
+        <div class="sev"><i id="sev"></i></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="insp" aria-live="polite">
+    <h2 id="iTitle">Inspect a detection</h2>
+    <p class="hint" id="iHint">Click a fired tile above to walk one detection from raw CloudTrail event to analyst alert.</p>
+    <div id="iBody" hidden>
+      <div class="pipe">
+        <div class="pstep"><div class="k">1 raw event</div><div class="v" id="pRaw"></div></div>
+        <div class="pstep"><div class="k">2 normalize</div><div class="v" id="pNorm"></div></div>
+        <div class="pstep"><div class="k">3 detect</div><div class="v" id="pLogic"></div></div>
+        <div class="pstep"><div class="k">4 classify</div><div class="v" id="pClass"></div></div>
+        <div class="pstep"><div class="k">5 alert</div><div class="v" id="pAlert"></div></div>
+      </div>
+      <div class="why">
+        <div class="mal"><div class="k">why it matters</div><div class="b" id="wMal"></div></div>
+        <div class="ok"><div class="k">legitimate explanation</div><div class="b" id="wOk"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <p class="foot">pipeline&nbsp; CloudTrail (multi-region) &rarr; S3 (locked) &rarr;
+  <span style="color:var(--cyan)">shipper</span> pulls, flattens nested JSON, maps srcip &rarr;
+  Wazuh agent tails &rarr; rules <span style="color:var(--cyan)">160200-160205</span> &rarr; mapped alert.
+  Techniques from <a href="https://stratus-red-team.cloud">Stratus Red Team</a>, mapped to the
+  <a href="https://attack.mitre.org/matrices/enterprise/cloud/">MITRE ATT&amp;CK cloud matrix</a>. Lab only, sanitized.</p>
+</div>
+
+<script>
+const STEPS = [
+  {ev:["GetCallerIdentity  sts", "ListUsers  iam"], fire:null},
+  {ev:["CreateUser  iam  user=[SANITIZED]"], fire:"T1136.003"},
+  {ev:["AttachUserPolicy  iam  policy=AdministratorAccess"], fire:"T1098.003"},
+  {ev:["CreateAccessKey  iam  user=[SANITIZED]"], fire:"T1098.001"},
+  {ev:["AssumeRole  sts  errorCode=AccessDenied"], fire:"T1078"},
+  {ev:["StopLogging  cloudtrail"], fire:"T1562.008"},
+];
+const TECH = {
+  "T1136.003":{n:"Create account, cloud",rule:"160202",level:8,
+    raw:"eventName <b>CreateUser</b>, eventSource iam",
+    norm:"flatten to eventName, userName, srcip",
+    logic:"eventName = CreateUser",
+    cls:"level 8, Persistence",
+    alert:"new identity [SANITIZED] created by [SANITIZED]",
+    mal:"Changes the identity inventory of the account, a new principal that can be given power.",
+    ok:"Authorized onboarding of a real user or service."},
+  "T1098.003":{n:"Additional cloud roles, admin policy",rule:"160201",level:12,
+    raw:"eventName <b>AttachUserPolicy</b>, policyArn <b>AdministratorAccess</b>",
+    norm:"flatten requestParameters.policyArn, principal, srcip",
+    logic:"eventName in (AttachUserPolicy, PutUserPolicy) AND policyArn has AdministratorAccess",
+    cls:"level 12, Persistence, T1098.003",
+    alert:"AdministratorAccess attached to [SANITIZED] by [SANITIZED] from [SANITIZED]",
+    mal:"Changes effective permissions. In one call a normal user becomes full admin.",
+    ok:"Approved permission or role change through a ticket."},
+  "T1098.001":{n:"Additional cloud credentials",rule:"160203",level:8,
+    raw:"eventName <b>CreateAccessKey</b>, eventSource iam",
+    norm:"flatten userName, accessKeyId, srcip",
+    logic:"eventName = CreateAccessKey",
+    cls:"level 8, Persistence",
+    alert:"long-lived access key minted for [SANITIZED]",
+    mal:"Creates a second, portable credential the owner may never notice, the thing an attacker carries off.",
+    ok:"Planned credential rotation."},
+  "T1078":{n:"Valid accounts, denied probe",rule:"160205",level:6,
+    raw:"eventName <b>AssumeRole</b>, errorCode <b>AccessDenied</b>",
+    norm:"flatten errorCode, principal, srcip",
+    logic:"errorCode in (AccessDenied, UnauthorizedOperation)",
+    cls:"level 6, supporting signal, not proof on its own",
+    alert:"denied AssumeRole by [SANITIZED], one of a burst",
+    mal:"A single denial is weak, a burst is a key testing what it can reach. Correlate, do not alert on one.",
+    ok:"An application misconfiguration retrying a role it was never granted."},
+  "T1562.008":{n:"Disable or modify cloud logs",rule:"160204",level:12,
+    raw:"eventName <b>StopLogging</b>, eventSource cloudtrail",
+    norm:"flatten eventName, principal, srcip",
+    logic:"eventName in (StopLogging, DeleteTrail)",
+    cls:"level 12, Defense Evasion",
+    alert:"CloudTrail logging stopped by [SANITIZED], caught by a second trail still running",
+    mal:"Changes audit visibility, the move to go dark. You catch it from a trail that is still on.",
+    ok:"Authorized maintenance on a trail."},
+};
+const streamEl=document.getElementById("stream"), matrixEl=document.getElementById("matrix");
+const nDet=document.getElementById("nDet"), nMiss=document.getElementById("nMiss"), sev=document.getElementById("sev");
+const status=document.getElementById("status"), runBtn=document.getElementById("run");
+const iTitle=document.getElementById("iTitle"), iHint=document.getElementById("iHint"), iBody=document.getElementById("iBody");
+const cells={};
+function buildMatrix(){
+  matrixEl.innerHTML="";
+  Object.entries(TECH).forEach(([tid,t])=>{
+    const b=document.createElement("button");
+    b.className="tc"; b.id="tc-"+tid; b.setAttribute("aria-pressed","false");
+    b.innerHTML='<div class="tid">'+tid+'</div><div class="tn">'+t.n+'</div><span class="lvl"></span><div class="meta"></div>';
+    b.addEventListener("click",()=>inspect(tid));
+    matrixEl.appendChild(b); cells[tid]=b;
+  });
+}
+function inspect(tid){
+  const t=TECH[tid];
+  Object.entries(cells).forEach(([k,c])=>c.setAttribute("aria-pressed", k===tid?"true":"false"));
+  iTitle.textContent=tid+"  "+t.n;
+  iHint.hidden=true; iBody.hidden=false;
+  document.getElementById("pRaw").innerHTML=t.raw;
+  document.getElementById("pNorm").textContent=t.norm;
+  document.getElementById("pLogic").textContent=t.logic;
+  document.getElementById("pClass").textContent=t.cls;
+  document.getElementById("pAlert").textContent="rule "+t.rule+", "+t.alert;
+  document.getElementById("wMal").textContent=t.mal;
+  document.getElementById("wOk").textContent=t.ok;
+}
+let timers=[];
+function clearRun(){timers.forEach(clearTimeout);timers=[];streamEl.innerHTML="";
+  Object.values(cells).forEach(c=>{c.className="tc";c.querySelector(".meta").textContent="";c.querySelector(".lvl").textContent="";});
+  nDet.textContent="0";sev.style.width="0";}
+function addEvent(txt,hot){
+  const d=document.createElement("div");d.className="ev"+(hot?" hot":"");
+  const p=txt.split("  ");
+  d.innerHTML=p.map((x,i)=>i===1?'<span class="tg">'+x+'</span>':x).join("  ");
+  streamEl.appendChild(d);
+  while(streamEl.children.length>14) streamEl.removeChild(streamEl.firstChild);
+}
+function run(){
+  clearRun(); runBtn.disabled=true; status.textContent="Replaying sanitized lab results, detections firing from CloudTrail";
+  let t=250, det=0, peak=0;
+  STEPS.forEach(step=>{
+    step.ev.forEach(e=>{ timers.push(setTimeout(()=>addEvent(e, !!step.fire), t)); t+=460; });
+    if(step.fire){
+      const tid=step.fire, T=TECH[tid];
+      timers.push(setTimeout(()=>{
+        const c=cells[tid]; c.classList.add("fired");
+        c.querySelector(".lvl").textContent="lvl "+T.level;
+        c.querySelector(".meta").textContent="rule "+T.rule+"  FIRED";
+        det++; nDet.textContent=det; peak=Math.max(peak,T.level); sev.style.width=Math.round(peak/12*100)+"%";
+      }, t)); t+=340;
+    }
+  });
+  timers.push(setTimeout(()=>{status.textContent="5 of 5 expected alerts fired, 0 missed. Click a tile to inspect one.";
+    runBtn.disabled=false;}, t+200));
+}
+buildMatrix();
+window.addEventListener("load",()=>setTimeout(run,400));
+runBtn.addEventListener("click",run);
+</script>
+</body>
+</html>
