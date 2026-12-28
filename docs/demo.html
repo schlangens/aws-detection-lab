@@ -10,7 +10,7 @@
     --green:#7ee787; --red:#ff5f56; --redglow:#ff7b72; --yel:#f2cc60; --cyan:#79c0ff;
     --line:#1c2632; --cell:#141c26;
   }
-  *{box-sizing:border-box}
+  *{box-sizing:border-box} html,body{overflow-x:hidden}
   body{margin:0;background:
       radial-gradient(1200px 500px at 70% -10%, #10212e 0%, transparent 60%), var(--bg);
     color:var(--fg);font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
@@ -66,6 +66,21 @@
   .why .k{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
   .why .mal .k{color:var(--redglow)} .why .ok .k{color:var(--green)}
   .why .b{margin-top:4px;color:var(--fg);font-size:12.5px}
+  .cap{margin-top:12px}
+  .cap .k{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .cap .k span{text-transform:none;letter-spacing:0;color:var(--green);margin-left:6px}
+  .cap pre{margin:6px 0 0;background:#0a1017;border:1px solid var(--line);border-radius:6px;
+    padding:9px 11px;font-size:12px;color:var(--cyan);overflow-x:auto;white-space:pre-wrap;word-break:break-all}
+  .ba{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
+  .ba h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px}
+  .bagrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:620px){.bagrid{grid-template-columns:1fr}.matrix{grid-template-columns:1fr 1fr}}
+  .bagrid>div{border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+  .bagrid .bad{border-color:#3a1b1b} .bagrid .good{border-color:#1f3a24}
+  .bagrid .k{font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+  .bagrid .bad .k{color:var(--redglow)} .bagrid .good .k{color:var(--green)}
+  .bagrid .b{margin-top:5px;font-size:12.5px} code{background:#0a1017;padding:1px 5px;border-radius:4px;color:var(--yel);font-size:12px}
+  .caveat{margin:12px 0 0;color:var(--muted);font-size:12.5px;border-left:2px solid var(--yel);padding-left:10px}
   .foot{color:var(--muted);font-size:12px;border-top:1px solid var(--line);margin-top:18px;padding-top:12px}
   .foot a{color:var(--cyan)} a{color:var(--cyan)}
   @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.ev{opacity:1;transform:none}}
@@ -79,10 +94,10 @@
     <span class="dot" style="background:#27c93f"></span>
     <h1>aws-detection-lab <span class="sub">interactive detection replay</span></h1>
   </div>
-  <p class="disc">Illustrative replay of sanitized results from a real lab run, not a live
+  <p class="disc">Interactive replay of sanitized results from a real lab run, not a live
   evaluation. Three attack scenarios produced five expected alerts, all five fired, none
-  missed, median delivery about six minutes. Fields shown are placeholders.
-  Click any fired tile to see how that detection was built.</p>
+  missed. Measured delivery from API call to Wazuh alert was 5.2 to 5.6 minutes, median 5.5
+  (n=5, see evidence/LATENCY.md). Click a fired tile for the captured record and the logic.</p>
 
   <div class="ctr">
     <button class="run" id="run">Replay scenario</button>
@@ -104,7 +119,8 @@
       <div class="stat"><div class="n red" id="nDet">0</div><div class="l">of 5 expected</div></div>
       <div class="stat"><div class="n green" id="nMiss">0</div><div class="l">missed</div></div>
       <div class="stat">
-        <div class="l" style="margin:0 0 2px">peak severity</div>
+        <div class="n" id="sevN" style="font-size:22px">0</div>
+        <div class="l">peak level of 15</div>
         <div class="sev"><i id="sev"></i></div>
       </div>
     </section>
@@ -125,14 +141,43 @@
         <div class="mal"><div class="k">why it matters</div><div class="b" id="wMal"></div></div>
         <div class="ok"><div class="k">legitimate explanation</div><div class="b" id="wOk"></div></div>
       </div>
+      <div class="cap">
+        <div class="k">sanitized captured record <span>real fields from the lab alert, not illustrative</span></div>
+        <pre id="iCap"></pre>
+      </div>
     </div>
+  </section>
+
+  <section class="ba" aria-label="Source IP normalization, before and after">
+    <h2>The normalization that decided whether anyone saw it</h2>
+    <div class="bagrid">
+      <div class="bad">
+        <div class="k">before, srcip missing</div>
+        <div class="b">CloudTrail names the caller field <code>sourceIPAddress</code>. Wazuh and the SOAR
+        read <code>srcip</code>, found nothing, and read it as <code>0.0.0.0</code>. Rule 160201 still
+        fired at level 12, but the SOAR auto-closed it as benign. The detection worked and the
+        response did not.</div>
+      </div>
+      <div class="good">
+        <div class="k">after, srcip mapped</div>
+        <div class="b">The shipper now copies <code>sourceIPAddress</code> into <code>srcip</code>, so the
+        SOAR triages on the real caller IP instead of zeros. The alert carries the IP every time,
+        which is what the captured records above show.</div>
+      </div>
+    </div>
+    <p class="caveat">This fixed the field mapping, nothing more. The SOAR still auto-closes these
+    because the lab attacks come from an allowlisted network, which is the SOAR behaving as
+    configured, not a validated security decision. A trusted source address is not proof the actor
+    is trusted, so the residual risk, an allowlisted workstation or a shared egress IP, is left open
+    on purpose. A detection firing is not the same as a sound response.</p>
   </section>
 
   <p class="foot">pipeline&nbsp; CloudTrail (multi-region) &rarr; S3 (locked) &rarr;
   <span style="color:var(--cyan)">shipper</span> pulls, flattens nested JSON, maps srcip &rarr;
   Wazuh agent tails &rarr; rules <span style="color:var(--cyan)">160200-160205</span> &rarr; mapped alert.
   Techniques from <a href="https://stratus-red-team.cloud">Stratus Red Team</a>, mapped to the
-  <a href="https://attack.mitre.org/matrices/enterprise/cloud/">MITRE ATT&amp;CK cloud matrix</a>. Lab only, sanitized.</p>
+  <a href="https://attack.mitre.org/matrices/enterprise/cloud/">MITRE ATT&amp;CK cloud matrix</a>,
+  Enterprise v20.2. Lab only, sanitized.</p>
 </div>
 
 <script>
@@ -152,15 +197,17 @@ const TECH = {
     cls:"level 8, Persistence",
     alert:"new identity [SANITIZED] created by [SANITIZED]",
     mal:"Changes the identity inventory of the account, a new principal that can be given power.",
-    ok:"Authorized onboarding of a real user or service."},
+    ok:"Authorized onboarding of a real user or service.",
+    cap:'{"eventName":"CreateUser","eventSource":"iam.amazonaws.com","srcip":"198.51.100.20"}'},
   "T1098.003":{n:"Additional cloud roles, admin policy",rule:"160201",level:12,
     raw:"eventName <b>AttachUserPolicy</b>, policyArn <b>AdministratorAccess</b>",
     norm:"flatten requestParameters.policyArn, principal, srcip",
-    logic:"eventName in (AttachUserPolicy, PutUserPolicy) AND policyArn has AdministratorAccess",
+    logic:"eventName in (AttachUserPolicy, AttachRolePolicy, PutUserPolicy) AND policyArn contains AdministratorAccess",
     cls:"level 12, Persistence, T1098.003",
     alert:"AdministratorAccess attached to [SANITIZED] by [SANITIZED] from [SANITIZED]",
     mal:"Changes effective permissions. In one call a normal user becomes full admin.",
-    ok:"Approved permission or role change through a ticket."},
+    ok:"Approved permission or role change through a ticket.",
+    cap:'{"eventName":"AttachUserPolicy","eventSource":"iam.amazonaws.com","policyArn":"arn:aws:iam::aws:policy/AdministratorAccess","srcip":"198.51.100.20"}'},
   "T1098.001":{n:"Additional cloud credentials",rule:"160203",level:8,
     raw:"eventName <b>CreateAccessKey</b>, eventSource iam",
     norm:"flatten userName, accessKeyId, srcip",
@@ -168,7 +215,8 @@ const TECH = {
     cls:"level 8, Persistence",
     alert:"long-lived access key minted for [SANITIZED]",
     mal:"Creates a second, portable credential the owner may never notice, the thing an attacker carries off.",
-    ok:"Planned credential rotation."},
+    ok:"Planned credential rotation.",
+    cap:'{"eventName":"CreateAccessKey","eventSource":"iam.amazonaws.com","srcip":"198.51.100.20"}'},
   "T1078":{n:"Valid accounts, denied probe",rule:"160205",level:6,
     raw:"eventName <b>AssumeRole</b>, errorCode <b>AccessDenied</b>",
     norm:"flatten errorCode, principal, srcip",
@@ -176,7 +224,8 @@ const TECH = {
     cls:"level 6, supporting signal, not proof on its own",
     alert:"denied AssumeRole by [SANITIZED], one of a burst",
     mal:"A single denial is weak, a burst is a key testing what it can reach. Correlate, do not alert on one.",
-    ok:"An application misconfiguration retrying a role it was never granted."},
+    ok:"An application misconfiguration retrying a role it was never granted.",
+    cap:'{"eventName":"AssumeRole","eventSource":"sts.amazonaws.com","errorCode":"AccessDenied","srcip":"198.51.100.20"}'},
   "T1562.008":{n:"Disable or modify cloud logs",rule:"160204",level:12,
     raw:"eventName <b>StopLogging</b>, eventSource cloudtrail",
     norm:"flatten eventName, principal, srcip",
@@ -184,7 +233,8 @@ const TECH = {
     cls:"level 12, Defense Evasion",
     alert:"CloudTrail logging stopped by [SANITIZED], caught by a second trail still running",
     mal:"Changes audit visibility, the move to go dark. You catch it from a trail that is still on.",
-    ok:"Authorized maintenance on a trail."},
+    ok:"Authorized maintenance on a trail.",
+    cap:'{"eventName":"StopLogging","eventSource":"cloudtrail.amazonaws.com","srcip":"198.51.100.20"}'},
 };
 const streamEl=document.getElementById("stream"), matrixEl=document.getElementById("matrix");
 const nDet=document.getElementById("nDet"), nMiss=document.getElementById("nMiss"), sev=document.getElementById("sev");
@@ -213,11 +263,16 @@ function inspect(tid){
   document.getElementById("pAlert").textContent="rule "+t.rule+", "+t.alert;
   document.getElementById("wMal").textContent=t.mal;
   document.getElementById("wOk").textContent=t.ok;
+  document.getElementById("iCap").textContent=t.cap;
+}
+function resetInspector(){
+  Object.values(cells).forEach(c=>c.setAttribute("aria-pressed","false"));
+  iTitle.textContent="Inspect a detection"; iHint.hidden=false; iBody.hidden=true;
 }
 let timers=[];
 function clearRun(){timers.forEach(clearTimeout);timers=[];streamEl.innerHTML="";
   Object.values(cells).forEach(c=>{c.className="tc";c.querySelector(".meta").textContent="";c.querySelector(".lvl").textContent="";});
-  nDet.textContent="0";sev.style.width="0";}
+  nDet.textContent="0";sev.style.width="0";document.getElementById("sevN").textContent="0";resetInspector();}
 function addEvent(txt,hot){
   const d=document.createElement("div");d.className="ev"+(hot?" hot":"");
   const p=txt.split("  ");
@@ -236,7 +291,8 @@ function run(){
         const c=cells[tid]; c.classList.add("fired");
         c.querySelector(".lvl").textContent="lvl "+T.level;
         c.querySelector(".meta").textContent="rule "+T.rule+"  FIRED";
-        det++; nDet.textContent=det; peak=Math.max(peak,T.level); sev.style.width=Math.round(peak/12*100)+"%";
+        det++; nDet.textContent=det; peak=Math.max(peak,T.level);
+        sev.style.width=Math.round(peak/15*100)+"%"; document.getElementById("sevN").textContent=peak;
       }, t)); t+=340;
     }
   });
